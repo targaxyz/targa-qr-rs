@@ -30,7 +30,7 @@ image = ["dep:image"]
 serde = ["dep:serde", "targa-finding/serde"]
 
 [dependencies]
-targa-finding = { git = "https://github.com/targaxyz/targa-rs", version = "0.1" }
+targa-finding = "0.1"
 # Pinned: the candidate loop in src/decode.rs calls rxing's QR detector
 # functions directly, and every decoder upgrade is fuzzed before release.
 rxing = { version = "=0.9.4", default-features = false, features = ["qrcode", "decoders", "encoding_rs"] }

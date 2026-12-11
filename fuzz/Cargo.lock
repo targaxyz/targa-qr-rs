@@ -641,7 +641,8 @@ dependencies = [
 [[package]]
 name = "targa-finding"
 version = "0.1.0"
-source = "git+https://github.com/targaxyz/targa-rs#81cfbe64c62c4e21cf802aa8eed667983c088579"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7ac5f2fdb07c5f9aa184e2fd885e37ad56370c9e890533cab365235c946ff167"
 
 [[package]]
 name = "targa-qr"
