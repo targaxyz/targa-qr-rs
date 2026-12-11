@@ -1,0 +1,29 @@
+[package]
+name = "targa-qr-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+targa-qr = { path = ".." }
+
+[[bin]]
+name = "scan"
+path = "fuzz_targets/scan.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "scan_luma"
+path = "fuzz_targets/scan_luma.rs"
+test = false
+doc = false
+bench = false
+
+# Not part of the crate's workspace: built only by `cargo fuzz`.
+[workspace]

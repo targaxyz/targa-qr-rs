@@ -1,0 +1,55 @@
+[package]
+name = "targa-qr"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85.1"
+resolver = "3"
+description = "Read the QR codes in avatars and posted images, so a platform can check the links and contact details they carry. Image preparation for hard codes, and limits that make it safe on untrusted uploads."
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/targaxyz/targa-qr-rs"
+homepage = "https://targa.dev/developers"
+documentation = "https://docs.rs/targa-qr"
+authors = ["Targa"]
+keywords = ["qrcode", "spam", "moderation", "trust-safety", "scam"]
+categories = ["multimedia::images", "computer-vision"]
+include = [
+    "/src",
+    "/tests",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE",
+]
+
+[features]
+default = ["image"]
+# Read PNG, JPEG, WebP and GIF files: `scan` and `scan_with`. Without it only
+# `scan_luma` is there, for callers who decode images themselves.
+image = ["dep:image"]
+# `Serialize` and `Deserialize` on the result types.
+serde = ["dep:serde", "targa-finding/serde"]
+
+[dependencies]
+targa-finding = { git = "https://github.com/targaxyz/targa-rs", version = "0.1" }
+# Pinned: the candidate loop in src/decode.rs calls rxing's QR detector
+# functions directly, and every decoder upgrade is fuzzed before release.
+rxing = { version = "=0.9.4", default-features = false, features = ["qrcode", "decoders", "encoding_rs"] }
+image = { version = "0.25.6", default-features = false, features = ["png", "jpeg", "webp", "gif"], optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+
+[dev-dependencies]
+qrcode = { version = "0.14", default-features = false }
+# For the comparison in tests/hard_set.rs only: rqrr, and rxing's own helper
+# for several codes.
+rqrr = { version = "0.11", default-features = false }
+rxing = { version = "=0.9.4", default-features = false, features = ["multi_barcode_readers"] }
+image = { version = "0.25.6", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+serde_json = "1"
+
+# The tests build and read a few hundred images; optimized, they take seconds.
+# Overflow checks and debug assertions stay on.
+[profile.test]
+opt-level = 2
+
+[package.metadata.docs.rs]
+all-features = true
