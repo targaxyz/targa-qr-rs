@@ -120,9 +120,10 @@ pub enum Oversize {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Options {
-    /// How long a call may search. It is checked between passes: when it runs
-    /// out, the call returns what it has with [`Report::timed_out`] set. The
-    /// first pass always runs. Default 250 ms.
+    /// How long a call may search. It is checked between passes and between
+    /// the candidate codes inside a pass: when it runs out, the call returns
+    /// what it has with [`Report::timed_out`] set. The first pass always
+    /// starts. Default 250 ms.
     pub time_budget: Duration,
     /// The largest file accepted, in bytes. Default 16 MiB.
     pub max_encoded_bytes: usize,
@@ -538,7 +539,7 @@ pub enum Error {
     },
     /// The image has more pixels than [`Options::max_pixels`]. For a file
     /// this is read from the header, before the image is decoded. An image
-    /// with 16 bits per channel counts double.
+    /// with 16 bits per channel counts up to double.
     TooManyPixels {
         /// The image's width in pixels.
         width: u32,
@@ -737,6 +738,6 @@ pub fn scan_luma(width: u32, height: u32, luma: &[u8], options: &Options) -> Res
     Ok(scan::search(&input, options, start))
 }
 
-#[cfg(doctest)]
+#[cfg(all(doctest, feature = "image"))]
 #[doc = include_str!("../README.md")]
 struct ReadmeDoctests;

@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{photo, qr, Rgb, Rng, BLACK, WHITE};
+use common::{qr, Rgb, Rng, WHITE};
 use qrcode::EcLevel;
 use std::time::{Duration, Instant};
 use targa_qr::{scan_luma, Error, Options, Oversize};
@@ -207,6 +207,7 @@ fn options_at_their_extremes() {
 #[cfg(feature = "image")]
 mod files {
     use super::*;
+    use common::photo;
     use targa_qr::{scan, scan_with};
 
     fn crc32(bytes: &[u8]) -> u32 {
@@ -236,7 +237,7 @@ mod files {
 
     #[test]
     fn decompression_bombs_are_refused_from_the_header() {
-        for (width, height) in [(60_000, 60_000), (5_001, 5_000), (1, 30_000_000), (400_000, 3)] {
+        for (width, height) in [(60_000, 60_000), (5_001, 5_000), (1, 30_000_000), (25_000_001, 1)] {
             let start = Instant::now();
             let result = scan(&png_claiming(width, height));
             assert_eq!(
@@ -395,7 +396,6 @@ mod files {
         let mut rng = Rng::new(12);
         let busy = Rgb::filled(2400, 1800, [128, 128, 128]).noise(127.0, &mut rng).jpeg(80);
         within_budget("noisy 4 megapixel JPEG", &options, || scan(&busy).unwrap());
-        let _ = BLACK;
     }
 
     /// Writes starting inputs for the fuzz targets: small images with a code

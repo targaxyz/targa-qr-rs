@@ -7,13 +7,16 @@
 //! finder patterns yields tens of thousands of candidates, and reading them
 //! all takes seconds. So the candidate loop is run here, with the deadline
 //! checked inside it, instead of by rxing's own reader, which has no limit.
+//! The first step has a weak spot too: it compares every place that looks
+//! like a finder pattern with every pattern found so far. An image with too
+//! many such places is therefore not given to it at all (`looks_flooded`).
 //!
 //! Everything from rxing is called inside `catch_unwind`: decoders have
 //! panicked on crafted images before, and a panic here must not take down
 //! the caller.
 
 use crate::gray::Gray;
-use rxing::common::{DetectorRXingResult, HybridBinarizer};
+use rxing::common::{BitMatrix, DetectorRXingResult, HybridBinarizer};
 use rxing::qrcode::cpp_port::decoder::Decode;
 use rxing::qrcode::cpp_port::detector::{FindFinderPatterns, GenerateFinderPatternSets, SampleQR};
 use rxing::{BinaryBitmap, Luma8LuminanceSource};
@@ -33,6 +36,18 @@ const MAX_PAYLOAD: usize = 8 * 1024;
 /// A pass tries this many candidates before it looks at the clock, so that a
 /// call with no time left still reads a plain code.
 const CANDIDATES_BEFORE_DEADLINE: usize = 16;
+
+/// rxing looks for finder patterns in every third row, where a dark run is
+/// at least twice as wide as the dark runs on either side of it. A row of an
+/// ordinary image has a few such places at most: a page of text or a photo
+/// of 1280 pixels has around a thousand in all, a sheet of finder patterns
+/// tens of thousands. The densest real code, version 40, stays near half the
+/// limit at the largest size searched. Above the limit the image is not searched.
+const MAX_FINDER_LIKE_RUNS: usize = 8000;
+
+/// The same guard after the search: grouping this many patterns is slow, and
+/// no real image holds a thousand codes.
+const MAX_FINDER_PATTERNS: usize = 3000;
 
 /// Every code read in `image`, up to `wanted` of them, and whether the
 /// deadline cut the search short. Never panics.
@@ -59,7 +74,13 @@ fn read(image: &Gray, wanted: usize, deadline: Instant, found: &mut Vec<Raw>) ->
     };
     let bitmap = BinaryBitmap::new(HybridBinarizer::new(source));
     let bits = bitmap.get_black_matrix();
+    if looks_flooded(bits, image.w as u32, image.h as u32) {
+        return false;
+    }
     let mut patterns = FindFinderPatterns(bits, true, 0);
+    if patterns.len() > MAX_FINDER_PATTERNS {
+        return false;
+    }
     let mut used = Vec::new();
     for (tried, set) in GenerateFinderPatternSets(&mut patterns).into_iter().enumerate() {
         if found.len() >= wanted {
@@ -99,6 +120,39 @@ fn read(image: &Gray, wanted: usize, deadline: Instant, found: &mut Vec<Raw>) ->
             payload: decoded.content().bytes().to_vec(),
             corners,
         });
+    }
+    false
+}
+
+/// Counts, in the rows rxing scans, the places its finder-pattern search
+/// would stop at: dark, light, dark, light, dark, with the middle run the
+/// widest. This is an upper bound on the work of that search, found in one
+/// cheap sweep; true when it is over `MAX_FINDER_LIKE_RUNS`.
+fn looks_flooded(bits: &BitMatrix, w: u32, h: u32) -> bool {
+    let mut places = 0;
+    let mut runs: Vec<u32> = Vec::new();
+    for y in (2..h).step_by(3) {
+        // Run lengths along the row, starting with a light run (possibly empty).
+        runs.clear();
+        let (mut dark, mut length) = (false, 0);
+        for x in 0..w {
+            if bits.get(x, y) != dark {
+                runs.push(length);
+                (dark, length) = (!dark, 0);
+            }
+            length += 1;
+        }
+        runs.push(length);
+        // Dark runs sit at the odd positions.
+        for at in (1..runs.len().saturating_sub(4)).step_by(2) {
+            let middle = runs[at + 2];
+            if middle >= 3 && middle >= 2 * runs[at].max(runs[at + 4]) && middle >= runs[at + 1].max(runs[at + 3]) {
+                places += 1;
+            }
+        }
+        if places > MAX_FINDER_LIKE_RUNS {
+            return true;
+        }
     }
     false
 }

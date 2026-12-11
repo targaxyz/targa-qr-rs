@@ -1,0 +1,16 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ci:
+    uses: targaxyz/.github/.github/workflows/rust-ci.yml@main
+    with:
+      msrv: "1.85.1"
+      features: true

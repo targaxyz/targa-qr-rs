@@ -198,18 +198,16 @@ fn jpeg_at_low_quality() {
 fn too_little_quiet_zone() {
     // Cut at the code's edge.
     let bare = qr(LINK, EcLevel::M, 4, 0);
-    let report = assert_reads(&bare, "no margin at all");
-    assert!(
-        report.codes[0].steps.contains(&Step::QuietZoneAdded),
-        "{:?}",
-        report.codes[0].steps
-    );
+    assert_reads(&bare, "no margin at all");
     assert_reads(&qr(LINK, EcLevel::M, 4, 1), "one module of margin");
 
     // Directly on something dark.
     let mut dark = Rgb::filled(bare.w + 100, bare.h + 60, [25, 25, 30]);
     dark.paste(&bare, 60, 20);
     let report = assert_reads(&dark, "no margin, on a dark banner");
+    let steps = &report.codes[0].steps;
+    assert!(steps.contains(&Step::QuietZoneAdded), "{steps:?}");
+    assert!(report.findings[0].has_reason("quiet_zone_added") && report.findings[0].has_reason("cropped_region"));
     let (x, y, w, h) = report.codes[0].rect();
     assert!(x.abs_diff(60) <= 12 && y.abs_diff(20) <= 12, "at {x},{y}");
     assert!(
@@ -349,6 +347,20 @@ fn transparent_png() {
         let report = read_bytes(&png.into_inner());
         assert_eq!(texts(&report), [LINK], "ink {ink}");
     }
+}
+
+#[test]
+fn animated_gif_first_frame_only() {
+    let frame = |payload: &str| {
+        let art = qr(payload, EcLevel::M, 4, 4);
+        let rgba: Vec<u8> = art.px.iter().flat_map(|p| [p[0], p[1], p[2], 255]).collect();
+        image::Frame::new(image::RgbaImage::from_raw(art.w as u32, art.h as u32, rgba).unwrap())
+    };
+    let mut gif = Vec::new();
+    image::codecs::gif::GifEncoder::new(&mut gif)
+        .encode_frames([frame("first frame"), frame("later frame")])
+        .unwrap();
+    assert_eq!(texts(&read_bytes(&gif)), ["first frame"]);
 }
 
 #[test]
