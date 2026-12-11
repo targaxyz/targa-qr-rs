@@ -1,0 +1,29 @@
+# Publishes to crates.io when a GitHub release is published. Uses crates.io
+# trusted publishing (no stored token) and attaches signed build provenance
+# to the packaged crate, so anyone can check where it was built.
+name: release
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo package --locked
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: target/package/*.crate
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - run: cargo publish --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
